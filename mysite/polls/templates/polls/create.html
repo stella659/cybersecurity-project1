@@ -1,0 +1,11 @@
+<h1>Create a poll</h1>
+<p>{{ error }}</p>
+<form method="post">
+  {% csrf_token %}
+  <p>Question: <input type="text" name="question_text" maxlength="200"></p>
+  <p>Choice 1: <input type="text" name="choice" maxlength="200"></p>
+  <p>Choice 2: <input type="text" name="choice" maxlength="200"></p>
+  <p>Choice 3: <input type="text" name="choice" maxlength="200"></p>
+  <button type="submit">Create</button>
+</form>
+<a href="{% url 'polls:index' %}">Back to polls</a>

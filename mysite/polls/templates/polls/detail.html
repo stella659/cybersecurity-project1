@@ -10,3 +10,5 @@
 {% endfor %}
 <input type="submit" value="Vote">
 </form>
+<p><a href="{% url 'polls:results' question.id %}">Results</a> |
+<a href="{% url 'polls:index' %}">Back to polls</a></p>

@@ -155,3 +155,39 @@ class QuestionVoteViewTests(TestCase):
 
         choice.refresh_from_db()
         self.assertEqual(choice.votes, 0)
+
+class QuestionSearchTests(TestCase):
+    def test_search_matching_question(self):
+        create_question(question_text="Favorite color?", days=-1)
+        create_question(question_text="Favorite food?", days=-1)
+
+        response = self.client.get(
+            reverse("polls:index"), {"q": "color"}
+        )
+
+        self.assertContains(response, "Favorite color?")
+        self.assertNotContains(response, "Favorite food?")
+
+    def test_search_excludes_future_questions(self):
+        create_question(question_text="Future poll", days=5)
+
+        response = self.client.get(
+            reverse("polls:index"), {"q": "Future"}
+        )
+
+        self.assertNotContains(response, "Future poll")
+
+    def test_search_with_apostrophe(self):
+        create_question(
+            question_text="What's your favorite color?",
+            days=-1
+        )
+
+        response = self.client.get(
+            reverse("polls:index"), {"q": "What's"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response, "What&#x27;s your favorite color?"
+        )

@@ -1,64 +1,128 @@
-from django.http import HttpResponseRedirect
+import logging
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.signals import user_login_failed
+from django.core.exceptions import ValidationError
 from django.db.models import F
-from django.shortcuts import get_object_or_404, render
+from django.dispatch import receiver
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views import generic
 from django.utils import timezone
-
+from django.views import generic
 from .models import Choice, Question
+from django.contrib.auth.decorators import login_required
+
+logger = logging.getLogger(__name__)
 
 
 class IndexView(generic.ListView):
-    template_name = 'polls/index.html'
-    context_object_name = 'latest_question_list'
+    template_name = "polls/index.html"
+    context_object_name = "latest_question_list"
 
     def get_queryset(self):
-        """
-        Return the last five published questions (not including those set to be
-        published in the future).
-        """
-        return Question.objects.filter(
-            pub_date__lte=timezone.now()
-        ).order_by('-pub_date')[:5]
+        query = self.request.GET.get("q", "")
+
+        # FLAW 3 (A03:2021 Injection): user input is concatenated into SQL.
+        sql = (
+            "SELECT * FROM polls_question "
+            "WHERE pub_date <= datetime('now') "
+            "AND question_text LIKE '%%" + query + "%%' "
+            "ORDER BY pub_date DESC LIMIT 5"
+        )
+        return Question.objects.raw(sql)
+
+        # FIX: remove the code above and use the ORM, which parameterizes input.
+        # return Question.objects.filter(
+        #     pub_date__lte=timezone.now(),
+        #     question_text__icontains=query,
+        # ).order_by("-pub_date")[:5]
+
 
 class DetailView(generic.DetailView):
     model = Question
-    template_name = 'polls/detail.html'
+    template_name = "polls/detail.html"
 
     def get_queryset(self):
-        """
-        Excludes any questions that aren't published yet.
-        """
+        """Excludes any questions that aren't published yet."""
         return Question.objects.filter(pub_date__lte=timezone.now())
 
-#Flaw 1: A01:2021 Broken Access Control
-# The original results view didn't check the publication date
-# The fix: restrict access to published questions
 
+# FLAW 1 (A01:2021 Broken Access Control):
+# anyone can see the results of unpublished questions by changing the id in the URL.
 class ResultsView(generic.DetailView):
     model = Question
-    template_name = 'polls/results.html'
-    def get_queryset(self):
-        return Question.objects.filter(
-            pub_date__lte=timezone.now()
-        )
+    template_name = "polls/results.html"
+
+    # FIX:
+    # def get_queryset(self):
+    #     return Question.objects.filter(pub_date__lte=timezone.now())
+
 
 def vote(request, question_id):
-    #The fix for flaw 1: this only allows voting on published questions
     question = get_object_or_404(
         Question,
         pk=question_id,
         pub_date__lte=timezone.now(),
     )
     try:
-        selected_choice = question.choice_set.get(pk=request.POST['choice'])
+        selected_choice = question.choice_set.get(pk=request.POST["choice"])
     except (KeyError, Choice.DoesNotExist, ValueError):
-        return render(request, 'polls/detail.html', {
-            'question': question,
-            'error_message': "You didn't select a choice.",
+        return render(request, "polls/detail.html", {
+            "question": question,
+            "error_message": "You didn't select a choice.",
         })
     else:
-        selected_choice.votes = F('votes') + 1
+        selected_choice.votes = F("votes") + 1
         selected_choice.save()
-        return HttpResponseRedirect(reverse('polls:results', args=(question.id,)))
-    
+        return HttpResponseRedirect(reverse("polls:results", args=(question.id,)))
+
+@login_required
+def create_question(request):
+    error = ""
+    if request.method == "POST":
+        text = request.POST.get("question_text", "").strip()
+        choices = [c.strip() for c in request.POST.getlist("choice") if c.strip()]
+        if not text or len(choices) < 2:
+            error = "Write a question and at least two choices."
+        else:
+            question = Question.objects.create(
+                question_text=text[:200], pub_date=timezone.now()
+            )
+            for choice in choices:
+                question.choice_set.create(choice_text=choice[:200])
+            return redirect("polls:detail", question.id)
+    return render(request, "polls/create.html", {"error": error})
+
+def register(request):
+    error = ""
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+        if not username or not password:
+            error = "Username and password are required."
+        elif User.objects.filter(username=username).exists():
+            error = "Username is taken."
+        else:
+            # FLAW 4 (A07:2021 Identification and Authentication Failures):
+            # any password is accepted, even "1".
+            # FIX:
+            #try:
+            #    validate_password(password, User(username=username))
+            #except ValidationError as e:
+            #    return render(request, "polls/register.html", {"error": " ".join(e.messages)})
+
+            User.objects.create_user(username=username, password=password)
+            return redirect("polls:login")
+    return render(request, "polls/register.html", {"error": error})
+
+
+# FLAW 5 (A09:2021 Security Logging and Monitoring Failures):
+# failed logins are not logged, so password guessing goes unnoticed.
+# FIX:
+#@receiver(user_login_failed)
+#def log_failed_login(sender, credentials, request, **kwargs):
+#    ip = request.META.get("REMOTE_ADDR") if request else "unknown"
+#    logger.warning("%s Failed login: username=%r ip=%s",
+#                    timezone.localtime(), credentials.get("username"), ip)
+        

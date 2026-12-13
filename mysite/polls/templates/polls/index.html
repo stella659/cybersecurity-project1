@@ -2,6 +2,11 @@
 
 <link rel="stylesheet" type="text/css" href="{% static 'polls/style.css' %}">
 
+<form method="get">
+    <input type="text" name="q" placeholder="Search polls" value="{{ request.GET.q }}">
+    <button type="submit">Search</button>
+</form>
+
 {% if latest_question_list %}
     <ul>
     {% for question in latest_question_list %}
@@ -10,4 +15,17 @@
     </ul>
 {% else %}
     <p>No polls are available.</p>
+{% endif %}
+
+{% if user.is_authenticated %}
+    <p>Welcome, {{ user.username }}!</p>
+    <p><a href="{% url 'polls:create' %}">Create a new poll</a></p>
+
+    <form method="post" action="{% url 'polls:logout' %}">
+        {% csrf_token %}
+        <button type="submit">Logout</button>
+    </form>
+{% else %}
+    <a href="{% url 'polls:login' %}">Login</a>
+    <a href="{% url 'polls:register' %}">Register</a>
 {% endif %}

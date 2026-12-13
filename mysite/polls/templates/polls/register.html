@@ -1,0 +1,8 @@
+<h1>Register</h1>
+<p>{{ error }}</p>
+<form method="post">
+  {% csrf_token %}
+  Username: <input type="text" name="username">
+  Password: <input type="password" name="password">
+  <button type="submit">Register</button>
+</form>
