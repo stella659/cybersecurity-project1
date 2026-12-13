@@ -23,7 +23,7 @@ class IndexView(generic.ListView):
     def get_queryset(self):
         query = self.request.GET.get("q", "")
 
-        # FLAW 3 (A03:2021 Injection): user input is concatenated into SQL.
+        # flaw 3 A03:2021 injection: user input is concatenated into SQL
         sql = (
             "SELECT * FROM polls_question "
             "WHERE pub_date <= datetime('now') "
@@ -32,7 +32,7 @@ class IndexView(generic.ListView):
         )
         return Question.objects.raw(sql)
 
-        # FIX: remove the code above and use the ORM, which parameterizes input.
+        # fix 3: comment out lines 27-33 and then uncomment lines 36-39. The ORM sends the search text separately from the sql -> it's never executed as code.
         # return Question.objects.filter(
         #     pub_date__lte=timezone.now(),
         #     question_text__icontains=query,
@@ -48,13 +48,12 @@ class DetailView(generic.DetailView):
         return Question.objects.filter(pub_date__lte=timezone.now())
 
 
-# FLAW 1 (A01:2021 Broken Access Control):
-# anyone can see the results of unpublished questions by changing the id in the URL.
+# flaw 1 A01:2021 Broken Access Control: anyone can see the results of unpublished questions by changing the id in the URL
 class ResultsView(generic.DetailView):
     model = Question
     template_name = "polls/results.html"
 
-    # FIX:
+    # fix 1: uncomment two lines below -> results page then only finds questions whose publication date has passed, others return 404
     # def get_queryset(self):
     #     return Question.objects.filter(pub_date__lte=timezone.now())
 
@@ -104,9 +103,8 @@ def register(request):
         elif User.objects.filter(username=username).exists():
             error = "Username is taken."
         else:
-            # FLAW 4 (A07:2021 Identification and Authentication Failures):
-            # any password is accepted, even "1".
-            # FIX:
+            # flaw 4 A07:2021 Identification and Authentication Failures: any password is accepted, even "1".
+            # fix 4: uncomment lines 108-111 password is the checked before account is created
             #try:
             #    validate_password(password, User(username=username))
             #except ValidationError as e:
@@ -117,9 +115,8 @@ def register(request):
     return render(request, "polls/register.html", {"error": error})
 
 
-# FLAW 5 (A09:2021 Security Logging and Monitoring Failures):
-# failed logins are not logged, so password guessing goes unnoticed.
-# FIX:
+# flaw 5 A09:2021 Security Logging and Monitoring Failures: failed logins are not logged, so password guessing goes unnoticed
+# fix 5:uncomment lines 120-124, every failed login is logged as a warning
 #@receiver(user_login_failed)
 #def log_failed_login(sender, credentials, request, **kwargs):
 #    ip = request.META.get("REMOTE_ADDR") if request else "unknown"
