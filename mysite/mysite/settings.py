@@ -145,7 +145,7 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
-# fix 2: comment lines 143-145 and uncomment 149-152, new passwords are using a slow hash (PBKDF2). MD5 stays second only so that old users can still log in, and their hashes are upgraded when they log in.
+# fix 2: uncomment 149-152, new passwords are using a slow hash (PBKDF2). MD5 stays second only so that old users can still log in, and their hashes are upgraded when they log in.
 #PASSWORD_HASHERS = [
 #     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 #     "django.contrib.auth.hashers.MD5PasswordHasher",
