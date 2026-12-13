@@ -106,3 +106,52 @@ class QuestionDetailViewTests(TestCase):
         url = reverse('polls:detail', args=(past_question.id,))
         response = self.client.get(url)
         self.assertContains(response, past_question.question_text)
+
+class QuestionResultsViewTests(TestCase):
+
+    def test_future_question_results(self):
+        question = create_question(
+            question_text="Future question.",
+            days=5,
+        )
+
+        response = self.client.get(
+            reverse("polls:results", args=(question.id,))
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_past_question_results(self):
+        question = create_question(
+            question_text="Past question.",
+            days=-5,
+        )
+
+        response = self.client.get(
+            reverse("polls:results", args=(question.id,))
+        )
+
+        self.assertContains(response, question.question_text)
+
+class QuestionVoteViewTests(TestCase):
+
+    def test_future_question_vote(self):
+        question = create_question(
+            question_text="Future question.",
+            days=5,
+        )
+
+        choice = question.choice_set.create(
+            choice_text="Yes",
+            votes=0,
+        )
+
+        response = self.client.post(
+            reverse("polls:vote", args=(question.id,)),
+            {"choice": choice.id},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        choice.refresh_from_db()
+        self.assertEqual(choice.votes, 0)
